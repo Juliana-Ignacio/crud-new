@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gourmet Table PH</title>
+<!-- Bootstrap CSS -->
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<style>
+  body { background: #f8f9fa; }
+  .card-img-top { height: 180px; object-fit: cover; }
+  .modal-backdrop.show { opacity: 0.5; }
+  #login-container { height: 100vh; display: flex; justify-content: center; align-items: center; }
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login-container">
+  <div class="card shadow-sm p-4" style="width: 350px;">
+    <h3 class="card-title text-center mb-3">Gourmet Table PH Admin Login</h3>
+    <input type="text" id="username" class="form-control mb-2" placeholder="Username">
+    <input type="password" id="password" class="form-control mb-3" placeholder="Password">
+    <button class="btn btn-primary w-100 mb-2" onclick="login()">Login</button>
+    <p id="login-error" class="text-danger text-center" style="display:none;">Invalid username or password</p>
+  </div>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dashboard" class="container-fluid" style="display:none;">
+  <nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4">
+    <div class="container-fluid">
+      <a class="navbar-brand" href="#">Gourmet Table PH</a>
+      <button class="btn btn-danger" onclick="logout()">Logout</button>
+    </div>
+  </nav>
+
+  <div class="container">
+    <h4>Available Restaurants</h4>
+    <div class="row" id="restaurantList"></div>
+
+    <h4 class="mt-5">Your Reservations</h4>
+    <table class="table table-striped shadow-sm">
+      <thead class="table-dark">
+        <tr>
+          <th>Restaurant</th>
+          <th>Date</th>
+          <th>Time</th>
+          <th>Party Size</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="reservationsTable"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- RESERVATION MODAL -->
+<div class="modal fade" id="reservationModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="modalTitle">Reserve</h5>
+        <button type="button" class="btn-close" onclick="closeModal()"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="res-restaurant-id">
+        <div class="mb-2">
+          <label for="res-name" class="form-label">Your Name</label>
+          <input type="text" id="res-name" class="form-control" required>
+        </div>
+        <div class="mb-2">
+          <label for="res-email" class="form-label">Email</label>
+          <input type="email" id="res-email" class="form-control" required>
+        </div>
+        <div class="mb-2">
+          <label for="res-date" class="form-label">Date</label>
+          <input type="date" id="res-date" class="form-control" required>
+        </div>
+        <div class="mb-2">
+          <label for="res-time" class="form-label">Time</label>
+          <input type="time" id="res-time" class="form-control" required>
+        </div>
+        <div class="mb-3">
+          <label for="res-party" class="form-label">Party Size</label>
+          <select id="res-party" class="form-select" required>
+            <option value="1">1 person</option>
+            <option value="2">2 people</option>
+            <option value="3">3 people</option>
+            <option value="4">4 people</option>
+            <option value="5">5 people</option>
+            <option value="6">6 people</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+        <button type="button" class="btn btn-success" onclick="saveReservation()">Reserve</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Bootstrap JS & Popper -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+  // LOGIN/LOGOUT
+  function login() {
+    const user = document.getElementById('username').value;
+    const pass = document.getElementById('password').value;
+    const error = document.getElementById('login-error');
+    if(user==='admin' && pass==='admin123'){
+      document.getElementById('login-container').style.display='none';
+      document.getElementById('dashboard').style.display='block';
+      error.style.display='none';
+      renderRestaurants();
+      renderReservations();
+    } else {
+      error.style.display='block';
+    }
+  }
+
+  function logout() {
+    document.getElementById('dashboard').style.display='none';
+    document.getElementById('login-container').style.display='flex';
+  }
+
+  // SAMPLE RESTAURANTS
+  const restaurants = [
+    {id:1, name:"Inato", location:"Makati, Metro Manila", hours:"11:00 AM - 10:00 PM", image:"https://i.imgur.com/3KX3ZkR.jpg"},
+    {id:2, name:"Antonio’s", location:"Tagaytay, Cavite", hours:"9:00 AM - 9:00 PM", image:"https://i.imgur.com/oFqlB1j.jpg"},
+    {id:3, name:"Mesa Filipino Moderne", location:"Quezon City", hours:"10:00 AM - 11:00 PM", image:"https://i.imgur.com/vu1JdYJ.jpg"},
+    {id:4, name:"Gringo", location:"Quezon City", hours:"11:00 AM - 10:00 PM", image:"https://i.imgur.com/1XGnK1p.jpg"},
+    {id:5, name:"Mang Inasal", location:"Pasig", hours:"10:00 AM - 9:00 PM", image:"https://i.imgur.com/WPNP1bJ.jpg"},
+    {id:6, name:"Barbara’s Heritage Restaurant", location:"Intramuros, Manila", hours:"10:00 AM - 9:00 PM", image:"https://i.imgur.com/ZhKT7Tp.jpg"}
+  ];
+
+  let reservations = [];
+
+  // RENDER RESTAURANTS
+  function renderRestaurants() {
+    const list = document.getElementById("restaurantList");
+    list.innerHTML='';
+    restaurants.forEach(r => {
+      const card = document.createElement("div");
+      card.className = "col-md-4 mb-3";
+      card.innerHTML = `
+        <div class="card shadow-sm">
+          <img src="${r.image}" class="card-img-top" alt="${r.name}">
+          <div class="card-body">
+            <h5 class="card-title">${r.name}</h5>
+            <p class="card-text"><strong>Location:</strong> ${r.location}<br><strong>Hours:</strong> ${r.hours}</p>
+            <button class="btn btn-primary w-100" onclick="openModal(${r.id})">Reserve</button>
+          </div>
+        </div>
+      `;
+      list.appendChild(card);
+    });
+  }
+
+  // MODAL
+  function openModal(restId) {
+    const rest = restaurants.find(r=>r.id===restId);
+    document.getElementById('res-restaurant-id').value = restId;
+    document.getElementById('modalTitle').innerText = `Reserve at ${rest.name}`;
+    const modal = new bootstrap.Modal(document.getElementById('reservationModal'));
+    modal.show();
+  }
+
+  function closeModal() {
+    const modalEl = document.getElementById('reservationModal');
+    const modal = bootstrap.Modal.getInstance(modalEl);
+    modal.hide();
+    document.getElementById('reservationForm')?.reset();
+  }
+
+  function saveReservation() {
+    const restId = +document.getElementById('res-restaurant-id').value;
+    const name = document.getElementById('res-name').value;
+    const email = document.getElementById('res-email').value;
+    const date = document.getElementById('res-date').value;
+    const time = document.getElementById('res-time').value;
+    const party = document.getElementById('res-party').value;
+    const rest = restaurants.find(r=>r.id===restId);
+    reservations.push({restaurant:rest.name,date,time,party,name,email});
+    renderReservations();
+    closeModal();
+  }
+
+  function renderReservations() {
+    const tbody = document.getElementById('reservationsTable');
+    tbody.innerHTML='';
+    reservations.forEach((res,index)=>{
+      const row = document.createElement('tr');
+      row.innerHTML = `
+        <td>${res.restaurant}</td>
+        <td>${res.date}</td>
+        <td>${res.time}</td>
+        <td>${res.party}</td>
+        <td>
+          <button class="btn btn-danger btn-sm" onclick="cancelReservation(${index})">Cancel</button>
+        </td>
+      `;
+      tbody.appendChild(row);
+    });
+  }
+
+  function cancelReservation(index){
+    if(confirm('Are you sure you want to cancel this reservation?')){
+      reservations.splice(index,1);
+      renderReservations();
+    }
+  }
+</script>
+</body>
+</html>
